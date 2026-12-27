@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>面包板 · 逐孔搭建</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,"PingFang SC",sans-serif;color:#152d3d;background:#eef2f5}button,select{font:inherit;cursor:pointer;border:1px solid #c7d3dc;color:inherit;border-radius:7px;padding:7px 11px;background:white}button:hover{background:#edf6ff}button.active,button.primary{background:#0a665e;color:white;border-color:#0a665e}header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{background:#102a3a;color:white;padding:12px 20px;gap:15px}header strong{font-size:19px}header select{color:#193348;font-weight:600}header span{color:#d3e2eb}main{display:grid;grid-template-columns:minmax(0,1fr) 364px;height:calc(100dvh - 62px)}article{display:flex;flex-direction:column;min-width:0;padding:12px;gap:9px}nav{gap:6px}nav b{flex:1}#board{flex:1;min-height:0;background:#dfe6eb;border:1px solid #c6d0d6;border-radius:12px;overflow:hidden;position:relative}#drawing{width:100%;height:100%;display:block;position:absolute;touch-action:none;user-select:none;cursor:grab}#drawing:active{cursor:grabbing}aside{background:white;padding:16px;overflow:auto;border-left:1px solid #c5d3db}aside select{width:100%;font-weight:650;margin:10px 0}h2{font-size:17px;margin:0 0 6px}p{margin:6px 0}#description{font-size:13px;color:#456071}#list{margin-top:12px}.item{border-top:1px solid #e1e7ec;padding:7px 2px;display:flex;align-items:center;gap:7px}.item button{border:0;text-align:left;flex:1;padding:3px 6px;background:none;min-width:0}.item small{display:block;color:#526a77}.item strong{font:600 15px/1.6 ui-monospace,monospace}.item.sel{border-radius:6px;background:#e4f4f1;box-shadow:inset 3px 0 #19877a}.item.done strong{text-decoration:line-through;opacity:.65}input{accent-color:#0b756b;width:17px;height:17px;flex-shrink:0}.bar{height:5px;background:#e9eef1;border-radius:4px;margin:8px 0}.bar div{background:#148475;height:100%;border-radius:4px}#info{font-size:14px;flex:1}.note{padding:10px 12px;border-radius:9px;background:#ecf4f6;margin-top:10px;color:#1a4253}#legend{font-size:12px;display:flex;flex-wrap:wrap;gap:12px}#legend span:before{content:"";display:inline-block;height:4px;width:18px;margin:0 5px 3px 0;background:var(--c)}#poster{background:white;width:2600px;padding:44px 68px;color:#152d3d}#poster h1{margin:0;font-size:56px}#poster p{font-size:31px;margin:8px 0}#poster svg{display:block;width:100%}#poster #legend{font-size:30px;gap:34px}#poster #legend span:before{height:10px;width:40px;margin:0 12px 7px 0}#poster .note{font-size:30px;padding:14px 25px}#poster .row{justify-content:space-between}#poster strong{font-size:32px}button:disabled{opacity:.4;cursor:default}.sub{color:#526a77;font-size:13px}label{display:flex;align-items:center;gap:3px}details{margin-top:10px;font-size:13px}summary{cursor:pointer;font-weight:600}#tip{position:absolute;bottom:8px;left:10px;padding:5px 10px;color:white;background:#102a3ae8;border-radius:6px;pointer-events:none}#foot{min-height:41px;display:flex;align-items:center;gap:10px}#foot b{font-size:16px}
+@media(max-width:840px){header{padding:8px 12px}header span{display:none}main{display:block;height:auto}article{height:66dvh;padding:8px}aside{height:auto}nav button{padding:5px 8px;font-size:13px}#legend{gap:6px}#foot{font-size:12px}#foot b{font-size:14px}}
+</style>
+<header><strong>面包板 · 逐孔搭建</strong><select id="project"></select><span>@@CAPTION@@</span></header>
+<main><article><nav><button id="all">总图</button><button id="place">放器件</button><button id="layers">本步</button><button id="total">累积</button><b></b><button id="out">−</button><button id="fit">适应</button><button id="plus">＋</button><button id="orient">顺时针转 90°</button></nav>
+<div id="board"><svg id="drawing" xmlns="http://www.w3.org/2000/svg"></svg><svg id="map" style="position:absolute;top:9px;right:9px;width:11%;max-width:135px;pointer-events:none" viewBox="0 0 2447 2584"></svg><div id="tip" hidden></div></div>
+<div id="legend"></div><div id="foot"><button id="prev">←</button><div id="info"></div><button id="next" class="primary">下一根 →</button></div></article>
+<aside><div class="row"><h2 id="progress"></h2><button id="clear" style="margin-left:auto;font-size:12px">清空勾选</button></div><div class="bar"><div id="fill"></div></div>
+<select id="stage"></select><div id="description"></div><div id="list"></div></aside></main>
+<script>
+const board=@@BOARD@@, W=board.width,H=board.height
+const projects=@@DATA@@,holes=@@HOLES@@,photo='data:image/jpeg;base64,@@IMAGE@@'
+const $=id=>document.getElementById(id),svg=$('drawing'),tags={VCC:'正电源',GND:'地',CLK:'时钟',RST:'复位',BCD:'BCD',LOG:'逻辑',SEG:'段线',RES:'电阻',OUT:'输出'}
+let idx=0,d,step=0,mode='part',selected=null,done=new Set(),original=false,bounds,drag
+const circle=(x,y,r,fill,stroke='none',w=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
+const rect=(x,y,w,h,r,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
+const txt=(x,y,s,size=19,c='#152d3d',bold=650)=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="middle" dominant-baseline="central" font-family="Arial,PingFang SC,sans-serif" font-size="${size}" font-weight="${bold}">${s}</text>`
+const line=(p,c,w)=>`<polyline points="${p.map(t=>t.join(',')).join(' ')}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`
+function chip(p){
+ let v=p.pts,n=Math.floor(v.length/2),s=p.typ.startsWith('SM4205')
+ let x=(v[0][0]+v[n][0])/2,y=(v[0][1]+v[n][1])/2
+ if(p.generic){
+  let g=line(v,'#314859',6)
+  v.forEach(([a,b],i)=>g+=circle(a,b,11,i?'#f2f6f9':'#ffd666','#173446',2)+txt(a,b,i+1,15))
+  return g+rect(x-46,y-12,92,24,5,'#152d3d')+txt(x,y,p.name,15,'white')
+ }
+ let w=Math.abs(v[0][0]-v[n][0])+(s?32:24),h=s?250:91
+ let g=rect(x-w/2+4,y-h/2+5,w,h,9,'#10253542')+rect(x-w/2,y-h/2,w,h,9,'#172634')
+ if(s){
+  g+=rect(x-w/2+6,y-h/2+6,w-12,h-12,5,'#253644')
+  for(let [dx,dy,a,b] of [[0,-60,65,10],[0,0,65,11],[0,60,65,10],[-36,-30,11,47],[36,-30,11,47],[-36,30,11,47],[36,30,11,47]])g+=rect(x+dx-a/2,y+dy-b/2,a,b,5,'#516470')
+  g+=circle(x+57,y+67,8,'#e49d4c')+txt(x,y-80,p.name+' '+p.role,16,'#fff')+txt(x,y+82,'SM4205',13,'#c4d4db')
+ }else{
+  g+=rect(x-w/2+6,y-h/2+6,w-12,h-12,6,'#253846')+circle(x-w/2,y,11,'#e8edf0')+circle(x-w/2+22,y+18,4,'#f4c251')
+  g+=txt(x+4,y-12,p.name+'   '+p.typ,22,'white')+txt(x+4,y+14,p.role,17,'#a9d6db')
+ }
+ v.forEach(([u,t],i)=>{g+=rect(u-12,t-11,24,22,4,i?'#e7edf1':'#ffce61')+txt(u,t,i+1,16,'#142e41',720)})
+ return g
+}
+function base(){
+ let s=`<image href="${photo}" width="${W}" height="${H}" opacity=".67"/>`
+ for(let [net,ps] of d.layers)s+='<g opacity=".22">'+line(ps,d.colors[net],24)+'</g>'
+ if(!board.defaultGrid){
+  for(let [key,at] of Object.entries(board.labels))s+=txt(...at,key,17)
+  return s
+ }
+ for(let b of d.compact?[3,2]:[4,3,2,1]){
+  let y=holes[b+'R1'][1]
+  for(let c of 'RJIHGFEDCBAL'){
+   for(let r of d.compact?[1]:[1,59]){
+    let [x,v]=holes[b+c+r],net=d.rails[b+c+'1']
+    s+=rect(r==1?126:2280,v-14,52,28,5,net?d.colors[net]:'#243e51')+txt(r==1?152:2306,v,net?c+(net=='VCC'?'+':'−'):c,20,'white')
+   }
+  }
+  let mid=(holes[b+'E1'][1]+holes[b+'F1'][1])/2
+  s+=circle(96,mid,31,'#102a3a')+txt(96,mid,b,35,'white')
+  for(let r=1;r<=(d.compact?35:59);r++){
+   let [x,u]=holes[b+'J'+r],v=holes[b+'A'+r][1]
+   let z=r%5==0||r==1||r==59,top=u-103,bot=v+103
+   for(let cy of [top,bot])s+=rect(x-14,cy-12,28,24,5,z?'#25445b':'#f3f7fa')+txt(x,cy,r,z?17:14,z?'white':'#526674')
+  }
+ }
+ return s
+}
+function wire(w,focus=false){
+ let c=d.colors[w.kind],size=focus?12:8,p=w.path,a=p[0],b=p.at(-1)
+ let s=line(p,'#ffffff',size+5)+line(p,c,size)
+ if(w.res){
+  let x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,angle=Math.abs(a[0]-b[0])<10?-90:0
+  s+=`<g transform="translate(${x} ${y}) rotate(${angle})">`+rect(-34,-12,68,24,7,'#785531')+rect(-32,-10,64,20,6,'#ffe0a7')+txt(0,0,w.res,16,'#4a3216')+'</g>'
+ }
+ for(let [x,y] of [a,b])s+=circle(x,y,10,c,'white',2)+circle(x,y,3.5,'white')
+ return s
+}
+function mini(path){
+ let m=$('map')
+ m.style.display=path.length&&window.innerWidth>650?'block':'none'
+ if(!path.length)return
+ let content=rect(0,0,W,H,40,'#182f40')+rect(40,40,W-80,H-80,20,'#dbe5eb')
+ for(let p of d.parts){
+  let a=p.pts[0],z=p.pts[p.pts.length/2]
+  content+=rect(Math.min(a[0],z[0])-19,Math.min(a[1],z[1])-24,Math.abs(z[0]-a[0])+38,Math.abs(a[1]-z[1])+48,18,'#465e6a')
+ }
+ content+=line(path,'#f47424',62)
+ for(let a of [path[0],path.at(-1)])content+=circle(...a,78,'#ffbe37','#b43b0d',28)
+ m.innerHTML=original?'<g transform="translate('+H+' 0) rotate(90)">'+content+'</g>':content
+ m.setAttribute('viewBox',original?[0,0,H,W].join(' '):[0,0,W,H].join(' '))
+}
+function highlight(h,i){
+ let [x,y]=holes[h],s=circle(x,y,17,'none','#102737',4)+circle(x,y,21,'none','#ffc03c',4)
+ let side=i?1:-1,px=x+(x>W-150?-76:76),py=y+side*53
+ if(d.compact&&x>1290)px=x-76
+ s+=line([[x,y+side*19],[x,py],[px,py]],'#0b293c',3)+rect(px-56,py-19,112,38,7,'#0b293c')+txt(px,py,h,24,'#ffd570')
+ return s
+}
+function tap(t){
+ let [x,y]=holes[t.h],c=d.colors[t.net]
+ return circle(x,y,14,c,'white',2)+txt(x,y,{'V+':'+','GND':'−','DIO0':'D0','W1':'W1'}[t.role]||t.role,14,'white')
+}
+function rotated(p){return original?[H-p[1],p[0]]:p}
+function paint(zoom=true){
+ let content=base()+d.parts.map(chip).join(''), front='',path=[]
+ for(let w of d.wires){
+  let current=selected===w.id
+  if(current){let first=holes[w.a][1]<=holes[w.b][1]?0:1;front=wire(w,true)+highlight(w.a,first)+highlight(w.b,1-first);path=w.path;continue}
+  let show=mode=='all'||(mode=='part'&&w.stage==step)||(mode=='cum'&&w.stage<=step)
+  if(show||selected&&w.stage===step)content+='<g opacity="'+(selected?.16:1)+'">'+wire(w)+'</g>'
+ }
+ if(mode=='all'||step==d.stages.length-1||mode=='cum')content+=d.taps.map(tap).join('')
+ if(typeof selected=='string'){
+  let part=d.parts.find(p=>p.name===selected)
+  if(part){path=part.pts;front+=highlight(part.holes[0],1)+highlight(part.holes.at(-1),0)}
+  else {let t=d.taps.find(t=>t.role==selected);path=[holes[t.h]];front+=highlight(t.h,0)}
+ }
+ mini(path)
+ svg.innerHTML=(original?'<g transform="translate('+H+' 0) rotate(90)">':'<g>')+content+front+'</g>'
+ if(zoom){
+  if(!path.length)fit()
+  else{
+   let xs=path.map(p=>rotated(p)[0]),ys=path.map(p=>rotated(p)[1])
+   let a=Math.min(...xs),b=Math.min(...ys),w=Math.max(...xs)-a,h=Math.max(...ys)-b
+   view([a-205,b-205,w+410,h+410])
+  }
+ }
+}
+function view(box){bounds=box;svg.setAttribute('viewBox',box.join(' '))}
+function fit(){let [x,y,w,h]=d.bounds;view(original?[H-y-h,x,h,w]:d.bounds)}
+function zoomBy(k,center){
+ let [x,y,w,h]=bounds,[cx,cy]=center||[x+w/2,y+h/2]
+ if(w*k<130||w*k>Math.max(W,H)*2.5)return
+ view([cx+(x-cx)*k,cy+(y-cy)*k,w*k,h*k])
+}
+function coords(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return [p.x,p.y]}
+svg.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(Math.sign(e.deltaY)*.14),coords(e))}
+svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);drag=coords(e);$('tip').hidden=true}
+svg.onpointermove=e=>{
+ let [x,y]=coords(e)
+ if(drag){view([bounds[0]+drag[0]-x,bounds[1]+drag[1]-y,...bounds.slice(2)]);return}
+ if(original)[x,y]=[y,H-x]
+ let hit='',min=16
+ for(let h in holes){let [a,b]=holes[h],q=Math.hypot(x-a,y-b);if(q<min){min=q;hit=h}}
+ $('tip').hidden=!hit
+ if(hit)$('tip').textContent=hit+' · '+board.lookup[hit]
+}
+svg.onpointerup=svg.onpointercancel=()=>drag=null
+svg.onpointerleave=()=>$('tip').hidden=true
+function progress(){
+ $('progress').textContent='已接 '+done.size+' / '+d.wires.length+' 项'
+ $('fill').style.width=100*done.size/d.wires.length+'%'
+ try{localStorage.setItem('bb-@@KEY@@-'+idx,JSON.stringify([...done]))}catch{}
+}
+function show(id){
+ selected=id
+ let w=d.wires.find(w=>w.id===id)
+ if(w)step=w.stage
+ $('stage').value=step
+ let last=step==d.stages.length-1
+ let help=step===0?board.notes+' '+d.notes:last?d.check:d.hints[step-1]||''
+ if(mode==='all')help=d.taps.map(t=>t.role+' → '+t.h).join('，')
+ $('description').innerHTML='<p>'+help+'</p><p class="sub">圆点插孔，折角不插孔。线交叉处保持绝缘。选择下方条目放大定位。</p>'
+ let rows=step==0?d.parts.map(p=>[p.name,p.name+' · '+p.typ+' '+p.role,'1 脚 '+p.holes[0]+'　'+p.holes.length+' 脚 '+p.holes.at(-1)]):last?d.taps.map(t=>[t.role,t.role+' → '+t.h,t.net]):d.wires.filter(w=>w.stage==step).map(w=>[w.id,w.a+' → '+w.b,'#'+w.id+'  '+w.label+'  '+w.ends.filter(Boolean).join(' / ')])
+ $('list').innerHTML=''
+ for(let [n,title,sub] of rows){
+  let el=document.createElement('div')
+  el.className='item'+(selected===n?' sel':'')+(done.has(n)?' done':'')
+  if(typeof n=='number'){
+   let box=document.createElement('input');box.type='checkbox';box.checked=done.has(n)
+   box.onchange=()=>{if(box.checked)done.add(n);else done.delete(n);el.classList.toggle('done',box.checked);progress()}
+   el.append(box)
+  }
+  let btn=document.createElement('button')
+  btn.innerHTML='<strong>'+title+'</strong><small>'+sub+'</small>'
+  btn.onclick=()=>{if(mode=='all')mode='part';show(n)}
+  el.append(btn);$('list').append(el)
+ }
+ $('info').innerHTML=w?'<b>#'+w.id+'　'+w.a+' → '+w.b+'</b>　'+w.label+(w.res?'':' · 走线约 '+w.length+' mm，另留插脚'):'<b>'+(mode=='all'?d.title: d.stages[step])+'</b>　'+(id||'滚轮缩放，拖动画面')
+ $('prev').disabled=selected===1||!selected&&step===0
+ $('next').textContent=last?'回到定位':step===0?'开始接线 →':selected===d.wires.length?'接仪器 →':'下一根 →'
+ for(let [k,v] of Object.entries({all:mode=='all',place:step==0&&mode!='all',layers:mode=='part'&&step!=0,total:mode=='cum'}))$(k).classList.toggle('active',v)
+ paint()
+ if(window.innerWidth>840)document.querySelector('.sel')?.scrollIntoView({block:'nearest'})
+}
+function jump(n){step=n;mode='part';show(null);document.querySelector('aside').scrollTop=0}
+function navigate(sign){
+ if(step==d.stages.length-1&&sign>0)return jump(0)
+ let n=typeof selected==='number'?selected+sign:sign>0?d.wires.find(w=>w.stage>=step)?.id:d.wires.filter(w=>w.stage<step).at(-1)?.id
+ if(!n||n>d.wires.length)return jump(sign>0?d.stages.length-1:0)
+ if(mode=='all')mode='part';show(n)
+}
+function init(i){
+ idx=i;d=projects[i];$('project').value=i
+ try{done=new Set(JSON.parse(localStorage.getItem('bb-@@KEY@@-'+i)||'[]'))}catch{done=new Set()}
+ $('stage').innerHTML=d.stages.map((s,j)=>'<option value="'+j+'">'+String(j).padStart(2,'0')+'　'+s+'</option>').join('')
+ $('legend').innerHTML=Object.entries(tags).filter(([k])=>d.wires.some(w=>w.kind==k)||k=='OUT'&&d.compact).map(([k,v])=>'<span style="--c:'+d.colors[k]+'">'+v+'</span>').join('')
+ progress();jump(0)
+}
+$('project').innerHTML=projects.map((p,i)=>'<option value="'+i+'">'+p.title+'</option>').join('')
+$('project').onchange=e=>init(+e.target.value)
+$('stage').onchange=e=>jump(+e.target.value)
+$('all').onclick=()=>{mode='all';show(null)}
+$('place').onclick=()=>jump(0)
+$('layers').onclick=()=>jump(step||1)
+$('total').onclick=()=>{mode='cum';step=step||1;show(null)}
+$('orient').onclick=()=>{original=!original;$('orient').textContent=original?'恢复方向':'顺时针转 90°';paint()}
+$('plus').onclick=()=>zoomBy(.75);$('out').onclick=()=>zoomBy(1.333);$('fit').onclick=fit
+$('prev').onclick=()=>navigate(-1);$('next').onclick=()=>navigate(1)
+$('clear').onclick=()=>{if(confirm('清空当前电路的接线勾选？')){done.clear();progress();show(selected)}}
+document.onkeydown=e=>{if(e.target.tagName=='SELECT')return;if(e.key=='ArrowRight'||e.key=='ArrowLeft'){e.preventDefault();navigate(e.key=='ArrowRight'?1:-1)}}
+init(0)
+</script></html>

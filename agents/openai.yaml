@@ -1,0 +1,4 @@
+interface:
+  display_name: "面包板逐孔搭建"
+  short_description: "用默认板或上传的实拍图生成可放大、逐根高亮和勾选的离线接线指南"
+  default_prompt: "用 $breadboard-guide 根据我的电路要求生成逐孔接线 HTML，尽量贴板走线。"
