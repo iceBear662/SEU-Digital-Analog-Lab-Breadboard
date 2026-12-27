@@ -325,14 +325,17 @@ def main():
     ap.add_argument("plan", type=Path, nargs="?")
     ap.add_argument("--board", type=Path, default=ASSETS / "default.json")
     ap.add_argument("--preview", type=Path)
+    ap.add_argument("--check-board", action="store_true", help="检查板型与照片，输出孔位和铜条数量")
     ap.add_argument("-o", type=Path)
     args = ap.parse_args()
     b, img = board(args.board)
+    if args.check_board:
+        print(f"板型检查通过，{len(b['holes'])} 个孔，{len(b['groups'])} 组铜条")
     if args.preview:
         preview(b, img, args.preview)
     if not args.plan:
-        if not args.preview:
-            ap.error("需要方案或 --preview")
+        if args.o or not (args.preview or args.check_board):
+            ap.error("生成 HTML 需要电路方案。仅检查板型可用 --check-board")
         return
     plans = load(args.plan)
     projects = [

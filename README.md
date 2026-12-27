@@ -29,7 +29,7 @@ git clone https://github.com/iceBear662/SEU-Digital-Analog-Lab-Breadboard.git "$
 cd "$HOME/.codex/skills/breadboard-guide"
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/guide.py examples/lab7.json -o lab7.html
+.venv/bin/python scripts/guide.py --check-board
 ```
 
 ### Windows PowerShell
@@ -39,16 +39,20 @@ git clone https://github.com/iceBear662/SEU-Digital-Analog-Lab-Breadboard.git "$
 Set-Location "$HOME/.codex/skills/breadboard-guide"
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe scripts\guide.py examples\lab7.json -o lab7.html
+.\.venv\Scripts\python.exe scripts\guide.py --check-board
 ```
 
-最后一条命令会在当前目录生成 `lab7.html`。用浏览器打开，左上角应有两套计时器方案和一套分频器方案。然后新建 Codex 对话，输入 `$breadboard-guide` 选择这个 Skill。如果列表还没有刷新，重启 Codex，并检查 `breadboard-guide/SKILL.md` 是否直接位于技能目录内。
+最后一条命令只检查内置板。看到「板型检查通过，2760 个孔，496 组铜条」即表示安装验证完成。新建 Codex 对话，输入 `$breadboard-guide` 并描述你要搭的电路。如果列表还没有刷新，重启 Codex，并检查 `breadboard-guide/SKILL.md` 是否直接位于技能目录内。
 
 已通过 Git 安装的用户可以在技能目录执行 `git pull --ff-only` 更新，然后重新运行对应系统的依赖安装命令。已设置自定义 `CODEX_HOME` 的用户请把安装目录改为该目录下的 `skills/breadboard-guide`。
 
 ## 在 Codex 里使用
 
-把下面任一段复制到对话框，按手里的芯片、供电和仪器修改即可。Codex 会编写电路方案并调用生成器。直接使用 Skill 时无须自己编辑 JSON。
+直接告诉 Codex 你要实现的功能，也可以附上实验讲义、原理图或引脚表。**每次只生成你指定的电路。** 如果附件有多道题，写明要做哪几项。
+
+> $breadboard-guide 用【默认板或上传的板子】搭建【目标电路】，可用器件有【型号和数量】，供电【电压】，请标出【信号源和测量点】，生成逐孔接线 HTML。
+
+下面是两种电路和一个换板请求的写法。Codex 会根据你的要求编写方案并调用生成器，无须自己编辑 JSON。
 
 **数电实验 · 用内置板**
 
