@@ -1,26 +1,80 @@
-# Breadboard Guide · 面包板逐孔搭建
+# 东南大学数电模电实验面包板
 
-Codex Skill + Python 生成器。输入电路要求，由 Codex 设计布局并编写方案，生成器检查占孔和铜条连接，输出一份可离线打开的 HTML。可逐根定位、切换方向、放大、按步骤查看和记录进度。左右键切换接线。
+把实验要求、原理图或引脚表发给 Codex，调用 `$breadboard-guide`，就能得到一份在面包板实拍图上标出器件和接线的**离线 HTML**。内置四联面包板，换板时可以上传新照片校准。
 
-![内置板的孔位及铜条分组](assets/hole-map.png)
+## 实际效果
 
-## 安装与使用
+下面三张图截自浏览器打开的[实验七示例](examples/lab7.json)。图中显示的是接线方案，供上机搭建时对照。
 
-将仓库放入 Codex 的 skills 目录。私有仓库需要当前 Git 账号有读取权限。已有同名目录时先确认路径。
+**2.5 分频器总图**　先按黄色的 1 脚放置四片芯片，再对照右侧清单接线。图中包含 47 项接线和电阻。
+
+![2.5 分频器完整布局，含接线、示波器端口和器件定位表](docs/divider.png)
+
+**逐根接线**　点击右侧第 39 项，画面会放大到 `3A7 → 2I11`。两个黄圈标出插孔，右上角小地图显示它们在整板上的位置。
+
+![分频器第 39 根线的插孔、路径和进度勾选](docs/wire.png)
+
+**12 小时计时器**　四块板分别布置显示、译码、计数和控制电路。左上角可以切换逐段限流和公共端限流两种方案。
+
+![四联面包板上的 12 小时计时器，逐段限流版共 201 项](docs/timer.png)
+
+## 安装 Skill
+
+先安装 [Git](https://git-scm.com/downloads) 和 [Python 3.10 或更新版本](https://www.python.org/downloads/)。在运行 Codex 的电脑上选择下列一组命令执行。仓库会安装到名为 `breadboard-guide` 的目录，Python 依赖保存在该目录的虚拟环境里。
+
+### macOS / Linux
 
 ```sh
-git clone https://github.com/iceBear662/breadboard-guide.git ~/.codex/skills/breadboard-guide
-cd ~/.codex/skills/breadboard-guide
+git clone https://github.com/iceBear662/SEU-Digital-Analog-Lab-Breadboard.git "$HOME/.codex/skills/breadboard-guide"
+cd "$HOME/.codex/skills/breadboard-guide"
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/guide.py examples/voltage.json -o divider.html
 .venv/bin/python scripts/guide.py examples/lab7.json -o lab7.html
 ```
 
-在新对话中输入以下任一请求。
+### Windows PowerShell
 
-- `$breadboard-guide 用默认板做 74HC74 二分频，W1 输入 1 kHz，画出 Scopy 示波器探头接法，生成逐孔 HTML。`
-- `$breadboard-guide 用附件的新板做分压器，先校准孔位，再输出接线 HTML 和可复用的板型配置。`
+```powershell
+git clone https://github.com/iceBear662/SEU-Digital-Analog-Lab-Breadboard.git "$HOME/.codex/skills/breadboard-guide"
+Set-Location "$HOME/.codex/skills/breadboard-guide"
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts\guide.py examples\lab7.json -o lab7.html
+```
+
+最后一条命令会在当前目录生成 `lab7.html`。用浏览器打开，左上角应有两套计时器方案和一套分频器方案。然后新建 Codex 对话，输入 `$breadboard-guide` 选择这个 Skill。如果列表还没有刷新，重启 Codex，并检查 `breadboard-guide/SKILL.md` 是否直接位于技能目录内。
+
+已通过 Git 安装的用户可以在技能目录执行 `git pull --ff-only` 更新，然后重新运行对应系统的依赖安装命令。已设置自定义 `CODEX_HOME` 的用户请把安装目录改为该目录下的 `skills/breadboard-guide`。
+
+## 在 Codex 里使用
+
+把下面任一段复制到对话框，按手里的芯片、供电和仪器修改即可。Codex 会编写电路方案并调用生成器。直接使用 Skill 时无须自己编辑 JSON。
+
+**数电实验 · 用内置板**
+
+> $breadboard-guide 用默认四联板，使用一片 74HC74 实现二分频。芯片供电 3.3 V，ADALM2000 的 W1 输入 1 kHz 方波，请标出复位、示波器输入和输出探头，尽量贴板走线，生成可逐根勾选的 HTML。
+
+**模电实验 · 给定器材**
+
+> $breadboard-guide 用默认板搭两只 1 kΩ 电阻串联的分压电路，电源 3.3 V，标出输入、地和电压表测量点，生成接线 HTML，并写出空载预期读数。
+
+**换板 · 同时上传俯拍照片和电路图**
+
+> $breadboard-guide 用我上传的面包板。先标出孔位并确认电源轨断点，再按附件原理图生成逐孔 HTML。把新板配置和照片一起保存，方便下次复用。
+
+换板时尽量拍全边缘、槽口和孔号。已知电源轨断点时一起说明。下次附上板型 JSON 和对应照片即可复用。
+
+### 照图搭建
+
+1. 在左上角选方案，点 **放器件** 核对缺口和 1 脚。按需要切换方向。
+2. 在右侧选阶段，点击接线条目定位两端。只有圆点要插孔，折角表示弯线，交叉处保持绝缘。
+3. 每接好一根就勾选一项。用左右方向键切换，滚轮缩放，拖动平移。**本步** 只看当前阶段，**累积** 显示到当前阶段为止的接线。
+4. 查看最后的 **仪器与通电检查**，核对电源、地、芯片型号和探头。程序会检查声明的网络，实物仍要核实内部连通和测量结果。
+
+## 内置板孔位图
+
+![四联面包板孔位和铜条分段](assets/hole-map.png)
+
 
 默认板的 [照片](assets/default.jpg) 已转为读数方向。[孔位表](assets/default.json) 包含 2,760 个孔和 496 条独立铜条。比如 2D7 表示 2 号板 D 排第 7 列。孔位图上同一条连续短线表示一组，颜色重复不表示相通。侧边每六列有一个缺孔，真正断在第 18 和 42 列。各板电源需通过跳线连接。原图方向可在网页里顺时针旋转恢复。
 
